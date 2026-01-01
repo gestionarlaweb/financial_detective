@@ -1,0 +1,38 @@
+# --- SEGURIDAD CRÍTICA (The Financial Detective) ---
+.env
+.env.*
+
+# --- Flutter/Dart ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+
+# --- Android ---
+.gradle/
+local.properties
+*.kwks
+*.keystore
+*.jks
+project.properties
+ant.properties
+
+# --- iOS ---
+.generated/
+DerivedData/
+*.moved-aside
+*.modernConfig
+*.workspace
+!default.sublime-project
+!default.sublime-workspace
+
+# --- IDEs ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*.iml
+.DS_Store
