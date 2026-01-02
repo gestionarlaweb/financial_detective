@@ -1,68 +1,64 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import '../models/gasto_model.dart';
+import 'package:vibration/vibration.dart';
 import '../services/gemini_service.dart';
-import '../utils/detective_utils.dart'; // Importamos la utilidad de vibración
+import '../models/gasto_model.dart';
 
-class DetectiveProvider extends ChangeNotifier {
+class DetectiveProvider with ChangeNotifier {
   final GeminiService _geminiService;
 
-  // --- ESTADO ---
-  double budget = 50.0;
-  bool isLoading = false;
-  List<Gasto> historial = [];
-  Gasto? ultimoGasto;
+  Gasto? _ultimoGasto;
+  bool _isLoading = false;
+  final List<Gasto> _historial = [];
 
   DetectiveProvider(this._geminiService);
 
-  // --- ACCIONES ---
-
-  void setBudget(String value) {
-    budget = double.tryParse(value) ?? 50.0;
-    notifyListeners(); // Notifica para que el historial cambie de color (rojo/verde)
-  }
+  Gasto? get ultimoGasto => _ultimoGasto;
+  bool get isLoading => _isLoading;
+  List<Gasto> get historial => _historial;
 
   Future<void> analizarImagen(Uint8List imageBytes) async {
-    isLoading = true;
-    ultimoGasto = null;
+    _isLoading = true;
+    _ultimoGasto = null;
     notifyListeners();
 
     try {
-      // 1. Llamada al servicio
-      final rawResponse = await _geminiService.analyzeExpense(imageBytes);
+      final Gasto resultado = await _geminiService.analizarCompra(imageBytes);
+      _ultimoGasto = resultado;
+      _historial.insert(0, resultado);
 
-      // 2. Limpieza de la respuesta de la IA
-      final cleanJson = rawResponse
-          .replaceAll('```json', '')
-          .replaceAll('```', '')
-          .trim();
-
-      final Map<String, dynamic> data = jsonDecode(cleanJson);
-
-      // 3. Creación del modelo
-      final nuevoGasto = Gasto.fromJson(data);
-
-      // 4. Actualización del estado
-      ultimoGasto = nuevoGasto;
-      historial.insert(0, nuevoGasto);
-
-      // 5. Lógica de alerta delegada a Utils
-      if (nuevoGasto.precio > budget) {
-        DetectiveUtils.ejecutarAlertaExtrema();
+      if (resultado.esExcesivo) {
+        await _activarAlertaTactica();
       }
     } catch (e) {
-      debugPrint("Error en DetectiveProvider: $e");
-      // Opcional: Podrías setear un String error que la UI muestre
+      debugPrint("Error en el DetectiveProvider: $e");
     } finally {
-      isLoading = false;
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // ELIMINACIÓN INDIVIDUAL
+  void eliminarGasto(int index) {
+    if (index >= 0 && index < _historial.length) {
+      _historial.removeAt(index);
       notifyListeners();
     }
   }
 
   void borrarHistorial() {
-    historial.clear();
-    ultimoGasto = null;
+    _historial.clear();
+    _ultimoGasto = null;
     notifyListeners();
+  }
+
+  Future<void> _activarAlertaTactica() async {
+    final bool? tieneVibrador = await Vibration.hasVibrator();
+    if (tieneVibrador == true) {
+      Vibration.vibrate(
+        pattern: [0, 500, 200, 500],
+        intensities: [0, 128, 0, 255],
+      );
+    }
   }
 }

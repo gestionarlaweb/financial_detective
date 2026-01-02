@@ -1,27 +1,55 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:google_generative_ai/google_generative_ai.dart';
+import '../models/gasto_model.dart';
 
 class GeminiService {
-  final String apiKey;
-  late GenerativeModel _model;
+  final GenerativeModel _model;
 
-  GeminiService(this.apiKey) {
-    _model = GenerativeModel(
-      model: 'gemini-2.0-flash', // El modelo que confirmaste
-      apiKey: apiKey,
-    );
-  }
+  GeminiService(String apiKey)
+    : _model = GenerativeModel(
+        model: 'gemini-2.0-flash',
+        apiKey: apiKey,
+        generationConfig: GenerationConfig(
+          responseMimeType: 'application/json',
+        ),
+        systemInstruction: Content.system(
+          "Eres 'El Detective Financiero', un auditor sarcástico y tacaño. "
+          "Analiza fotos de compras y responde ÚNICAMENTE en JSON: "
+          "{"
+          "  \"producto\": \"nombre\","
+          "  \"precio\": 0.0,"
+          "  \"juicio\": \"tu frase sarcástica\","
+          "  \"es_excesivo\": true"
+          "}",
+        ),
+      );
 
-  Future<String> analyzeExpense(Uint8List imageBytes) async {
-    final prompt =
-        "Analiza la imagen. Responde SOLO un JSON: "
-        "{\"precio\": 0.0, \"producto\": \"nombre\", \"veredicto\": \"consejo corto\"}";
+  Future<Gasto> analizarCompra(Uint8List imageBytes) async {
+    try {
+      final content = [
+        Content.multi([
+          DataPart('image/jpeg', imageBytes),
+          TextPart("Analiza este gasto y sé despiadado."),
+        ]),
+      ];
 
-    final content = [
-      Content.multi([TextPart(prompt), DataPart('image/jpeg', imageBytes)]),
-    ];
+      final response = await _model.generateContent(content);
 
-    final response = await _model.generateContent(content);
-    return response.text ?? "";
+      if (response.text == null) throw Exception("Respuesta vacía");
+
+      final Map<String, dynamic> data = jsonDecode(response.text!);
+
+      return Gasto.fromJson(data);
+    } catch (e) {
+      // CORRECCIÓN: El precio es 0.0 (double), no "0.0" (String)
+      return Gasto(
+        producto: "Error de Auditoría",
+        precio: 0.0,
+        veredicto:
+            "Mi conexión es tan pobre como tu cuenta bancaria. Intenta de nuevo.",
+        esExcesivo: true,
+      );
+    }
   }
 }
